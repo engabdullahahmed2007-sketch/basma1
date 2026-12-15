@@ -1,0 +1,6 @@
+{
+  "name": "مجلة بصمة",
+  "description": "منصة فكرية وثقافية وإبداعية مستقلة للشباب الفلسطيني في الداخل والشتات — مساحة حرة، رصينة، وجريئة لصياغة الوعي والرواية والمستقبل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "Publication": {
+      "title": "Publication",
+      "description": "An editorial story, essay, photography reflection, research piece, or formatted document published to one of Basma Magazine's six axes.",
+      "type": "object",
+      "properties": {
+        "axisId": {
+          "type": "string",
+          "enum": [
+            "thought-identity",
+            "society-life",
+            "literature-art",
+            "science-tech",
+            "platforms-experiences",
+            "photography"
+          ],
+          "description": "Identifier of the magazine axis."
+        },
+        "axisTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Arabic display title of the axis."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Headline of the published piece."
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Public author or writer name."
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Short editorial summary shown on cards and reader header."
+        },
+        "pullQuote": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Highlighted literary pull quote (empty string if omitted)."
+        },
+        "paragraphs": {
+          "type": "array",
+          "description": "Ordered prose paragraphs forming the full article or story."
+        },
+        "coverImage": {
+          "type": "string",
+          "maxLength": 220000,
+          "description": "Compact compressed JPEG/WebP cover data URI or empty string."
+        },
+        "coverAlt": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Accessible alt description for cover artwork."
+        },
+        "readMinutes": {
+          "type": "integer",
+          "description": "Estimated reading time in minutes (1 to 180)."
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Formatted Arabic publication date string."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the authenticated admin publisher."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "axisId",
+        "axisTitle",
+        "title",
+        "author",
+        "excerpt",
+        "pullQuote",
+        "paragraphs",
+        "coverImage",
+        "coverAlt",
+        "readMinutes",
+        "createdAtLabel",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EditorialSettings": {
+      "title": "EditorialSettings",
+      "description": "Site-wide editorial settings including the active weekly homepage title managed by verified administrators.",
+      "type": "object",
+      "properties": {
+        "weeklyTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Active weekly title displayed on the homepage."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the admin who updated the weekly title."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["weeklyTitle", "authorUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/publications/{publicationId}": {
+      "schema": {
+        "$ref": "#/entities/Publication"
+      },
+      "description": "Publicly readable magazine publications written and managed exclusively by verified Basma Magazine administrators."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/EditorialSettings"
+      },
+      "description": "Publicly readable editorial configuration document ('editorial') managed exclusively by verified administrators."
+    }
+  }
+}
