@@ -1,0 +1,207 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'eng.abdullahahmed2007@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAxis(axisId) {
+      return axisId in [
+        'thought-identity',
+        'society-life',
+        'literature-art',
+        'science-tech',
+        'platforms-experiences',
+        'photography'
+      ];
+    }
+
+    function isValidCoverImage(val) {
+      return val is string && val.size() <= 220000 && (
+        val == '' ||
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+
+    function isValidPublication(data) {
+      return data.keys().hasAll([
+          'axisId',
+          'axisTitle',
+          'title',
+          'author',
+          'excerpt',
+          'pullQuote',
+          'paragraphs',
+          'coverImage',
+          'coverAlt',
+          'readMinutes',
+          'createdAtLabel',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'axisId',
+          'axisTitle',
+          'title',
+          'author',
+          'excerpt',
+          'pullQuote',
+          'paragraphs',
+          'coverImage',
+          'coverAlt',
+          'readMinutes',
+          'createdAtLabel',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidAxis(data.axisId) &&
+        data.axisTitle is string && data.axisTitle.size() >= 2 && data.axisTitle.size() <= 80 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+        data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 600 &&
+        data.pullQuote is string && data.pullQuote.size() <= 400 &&
+        data.paragraphs is list && data.paragraphs.size() >= 1 && data.paragraphs.size() <= 400 &&
+        data.paragraphs[0] is string && data.paragraphs[0].size() >= 1 && data.paragraphs[0].size() <= 12000 &&
+        isValidCoverImage(data.coverImage) &&
+        data.coverAlt is string && data.coverAlt.size() <= 200 &&
+        data.readMinutes is int && data.readMinutes >= 1 && data.readMinutes <= 180 &&
+        data.createdAtLabel is string && data.createdAtLabel.size() >= 2 && data.createdAtLabel.size() <= 60 &&
+        data.authorUid is string && data.authorUid.size() >= 6 && data.authorUid.size() <= 128 &&
+        data.authorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEditorialSettings(data) {
+      return data.keys().hasAll([
+          'weeklyTitle',
+          'authorUid',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'weeklyTitle',
+          'authorUid',
+          'updatedAt'
+        ]) &&
+        data.weeklyTitle is string &&
+        data.weeklyTitle.size() >= 1 &&
+        data.weeklyTitle.size() <= 140 &&
+        data.authorUid is string &&
+        data.authorUid.size() >= 6 &&
+        data.authorUid.size() <= 128 &&
+        data.authorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedAt is timestamp;
+    }
+
+    // Boot-time connectivity check document
+    match /test/connection {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
+
+    // Admin registry (read self-check only; managed via Firebase Console / Admin)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // Public magazine publications managed exclusively by verified Basma admins
+    match /publications/{publicationId} {
+      allow get: if isValidId(publicationId);
+      allow list: if isValidAxis(resource.data.axisId) && request.query.limit <= 50;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(publicationId) &&
+        isValidPublication(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(publicationId) &&
+        isValidPublication(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'axisId',
+          'axisTitle',
+          'title',
+          'author',
+          'excerpt',
+          'pullQuote',
+          'paragraphs',
+          'coverImage',
+          'coverAlt',
+          'readMinutes',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(publicationId) &&
+        isAdmin();
+    }
+
+    // Site-wide weekly editorial title managed exclusively by verified Basma admins
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'editorial';
+      allow list, delete: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(settingId) &&
+        settingId == 'editorial' &&
+        isValidEditorialSettings(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(settingId) &&
+        settingId == 'editorial' &&
+        isValidEditorialSettings(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'weeklyTitle',
+          'authorUid',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+    }
+  }
+}
